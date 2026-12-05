@@ -193,10 +193,16 @@ details.sheet[open] > summary::after{transform:rotate(90deg)}
 .ware:last-child{border-bottom:0}
 .ware-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
 .ware-head .name{font-weight:800}
-.ware-ctl{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px}
-.ware-ctl .btn{min-height:44px;min-width:44px;padding:4px 10px}
-.ware-ctl .qty-n{min-width:30px;text-align:center;font-weight:600;font-size:18px}
-.ware-ctl .sell{margin-left:auto;min-width:64px}
+/* 狭い画面：1行目に −5 −1 数 ＋1 ＋5、2行目に 全部・売る を幅いっぱいに。広い画面では一行に */
+.ware-ctl{display:grid;grid-template-columns:1fr 1fr minmax(36px,auto) 1fr 1fr;gap:6px;align-items:center;margin-top:6px}
+.ware-ctl .btn{min-height:44px;min-width:44px;padding:4px 6px}
+.ware-ctl .qty-n{min-width:36px;text-align:center;font-weight:600;font-size:18px}
+.ware-ctl .all{grid-column:1/3}
+.ware-ctl .sell{grid-column:3/6}
+@media (min-width:540px){
+  .ware-ctl{grid-template-columns:repeat(2,1fr) minmax(36px,auto) repeat(2,1fr) 1.2fr 1.6fr}
+  .ware-ctl .all,.ware-ctl .sell{grid-column:auto}
+}
 .ware .muted{line-height:1.5}
 .ware-head .quote{font-size:14px;white-space:nowrap}
 .ware-head .quote b{font-size:17px}
@@ -710,10 +716,12 @@ function viewMarket(){
       <div class="muted">在庫 <span class="num">${have}</span>　相場 <span class="num">${p}</span>枚 ${mark}</div>`;
     if (have){
       rows += `<div class="ware-ctl">
-        <button class="btn" data-act="qtydown" data-v="${k}" aria-label="${ITEMS[k].name}の売る数を1つ減らす" ${n<=1?'disabled':''}>−</button>
-        <span class="qty-n">${n}</span>
-        <button class="btn" data-act="qtyup" data-v="${k}" aria-label="${ITEMS[k].name}の売る数を1つ増やす" ${n>=have?'disabled':''}>＋</button>
-        <button class="btn" data-act="qtyall" data-v="${k}" ${n>=have?'disabled':''}>全部</button>
+        <button class="btn" data-act="qty" data-v="${k}" data-d="-5" aria-label="${ITEMS[k].name}の売る数を5つ減らす" ${n<=1?'disabled':''}>−5</button>
+        <button class="btn" data-act="qty" data-v="${k}" data-d="-1" aria-label="${ITEMS[k].name}の売る数を1つ減らす" ${n<=1?'disabled':''}>−1</button>
+        <span class="qty-n" aria-label="売る数">${n}</span>
+        <button class="btn" data-act="qty" data-v="${k}" data-d="1" aria-label="${ITEMS[k].name}の売る数を1つ増やす" ${n>=have?'disabled':''}>＋1</button>
+        <button class="btn" data-act="qty" data-v="${k}" data-d="5" aria-label="${ITEMS[k].name}の売る数を5つ増やす" ${n>=have?'disabled':''}>＋5</button>
+        <button class="btn all" data-act="qtyall" data-v="${k}" ${n>=have?'disabled':''}>全部</button>
         <button class="btn solid sell" data-act="sell" data-v="${k}">売る</button>
       </div>`;
     }
@@ -816,8 +824,7 @@ document.addEventListener('click', e => {
     case 'accept': accept(+v); break;
     case 'haggle': haggle(+v); break;
     case 'refuse': refuse(+v); break;
-    case 'qtydown': setSellQty(v, sellQty(v) - 1); break;
-    case 'qtyup': setSellQty(v, sellQty(v) + 1); break;
+    case 'qty': setSellQty(v, sellQty(v) + (+b.dataset.d || 0)); break;  // ±1・±5。端（1と在庫数）で止まる
     case 'qtyall': setSellQty(v, S.inventory[v] || 1); break;
     case 'sell': sell(v, sellQty(v)); break;
     case 'pay': payDebt(); break;
@@ -866,7 +873,7 @@ document.addEventListener('change', e => {
    指を動かした操作（スクロール）や2本指（ピンチ拡大）、文字欄の中の操作には手を出さず、
    それらの直後のタップも二度目とは数えない（スクロールを止めるタップで釦が押されないように）。 */
 const DOUBLE_TAP_MS = 350, TAP_SLOP_PX = 10;
-// 押し直す対象。summary＝本日の帳簿の開閉、[data-act]＝付箋・売る数の−／＋・全部・売る などの釦
+// 押し直す対象。summary＝本日の帳簿の開閉、[data-act]＝付箋・売る数の−5／−1／＋1／＋5・全部・売る などの釦
 const RETAP_TARGETS = 'button,label,a,summary,[data-act]';
 let lastTouchEnd = -Infinity, touchMoved = false, touchX = 0, touchY = 0;
 document.addEventListener('touchstart', e => {
